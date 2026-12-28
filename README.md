@@ -212,6 +212,6 @@ The app is free, and everything in it is included. If it saves you some time, yo
 
 ## Licence and credits
 
-[AGPL-3.0](LICENSE). Symbols are from [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0) and the plate font is Roboto Condensed (SIL Open Font License).
+[GPL-3.0](LICENSE). Symbols are from [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0) and the plate font is Roboto Condensed (SIL Open Font License).
 
 This is an independent project. It isn't made or endorsed by openHASP or Home Assistant.
