@@ -1,0 +1,11 @@
+configuration:
+  allow_deploy:
+    name: Allow changes to plates
+    description: >-
+      Lets the app send pages to a plate, reload them, and use its backlight, page and restart controls.
+      A copy of the plate's pages is kept before new ones are sent.
+  allow_yaml_write:
+    name: Allow saving to Home Assistant
+    description: >-
+      Lets the app save a plate's YAML to the file you chose for it in your config folder.
+      You see every change first, and a copy of the old file is kept.

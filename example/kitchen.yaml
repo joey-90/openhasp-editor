@@ -1,0 +1,82 @@
+plate_kitchen:
+  objects:
+    - obj: "p0b4" # Temperature
+      properties:
+        "text": "{{ states('sensor.kitchen_temperature') | round(1) }}"
+    - obj: "p1b1" # Ceiling light
+      properties:
+        "val": '{{ 1 if is_state("light.kitchen_ceiling", "on") else 0 }}'
+        "text": '{{ "\uE6E8\nCeiling" if is_state("light.kitchen_ceiling", "on") else "\uE335\nCeiling" | e }}'
+      event:
+        "down":
+          - service: homeassistant.toggle
+            entity_id: light.kitchen_ceiling
+    - obj: "p1b13" # Ceiling brightness
+      properties:
+        "val": "{{ state_attr('light.kitchen_ceiling', 'brightness') if state_attr('light.kitchen_ceiling', 'brightness') != None else 0 }}"
+      event:
+        "up":
+          - service: light.turn_on
+            data:
+              entity_id: light.kitchen_ceiling
+              brightness: "{{ val }}"
+    - obj: "p1b2" # Counter light
+      properties:
+        "val": '{{ 1 if is_state("light.kitchen_counter", "on") else 0 }}'
+        "text": '{{ "\uE6E8\nCounter" if is_state("light.kitchen_counter", "on") else "\uE335\nCounter" | e }}'
+      event:
+        "down":
+          - service: homeassistant.toggle
+            entity_id: light.kitchen_counter
+    - obj: "p1b15" # Counter brightness
+      properties:
+        "val": "{{ state_attr('light.kitchen_counter', 'brightness') if state_attr('light.kitchen_counter', 'brightness') != None else 0 }}"
+      event:
+        "up":
+          - service: light.turn_on
+            data:
+              entity_id: light.kitchen_counter
+              brightness: "{{ val }}"
+    - obj: "p1b3" # Table light
+      properties:
+        "val": '{{ 1 if is_state("light.kitchen_table", "on") else 0 }}'
+        "text": '{{ "\uE6E8\nTable" if is_state("light.kitchen_table", "on") else "\uE335\nTable" | e }}'
+      event:
+        "down":
+          - service: homeassistant.toggle
+            entity_id: light.kitchen_table
+    - obj: "p1b17" # Table brightness
+      properties:
+        "val": "{{ state_attr('light.kitchen_table', 'brightness') if state_attr('light.kitchen_table', 'brightness') != None else 0 }}"
+      event:
+        "up":
+          - service: light.turn_on
+            data:
+              entity_id: light.kitchen_table
+              brightness: "{{ val }}"
+    - obj: "p1b4" # Everything off
+      event:
+        "down":
+          - service: script.kitchen_off
+    - obj: "p2b1" # Target temperature
+      properties:
+        "val": "{{ states('input_number.kitchen_target') | int }}"
+        "text": "{{ states('input_number.kitchen_target') | round(1) }}"
+    - obj: "p2b4" # Room temperature
+      properties:
+        "text": "{{ states('sensor.kitchen_temp_old') }}"
+    - obj: "p3b1" # Previous
+      event:
+        "up":
+          - service: media_player.media_previous_track
+            entity_id: media_player.kitchen
+    - obj: "p3b2" # Play or pause
+      event:
+        "up":
+          - service: media_player.media_play_pause
+            entity_id: media_player.kitchen
+    - obj: "p3b3" # Next
+      event:
+        "up":
+          - service: media_player.media_next_track
+            entity_id: media_player.kitchen

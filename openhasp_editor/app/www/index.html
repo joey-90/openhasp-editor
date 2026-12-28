@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openHASP Editor</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:"Roboto Condensed";src:url(roboto-condensed.woff) format("woff")}
+:root{color-scheme:light;--bg:#fff;--ink:#14262b;--panel:#e8eeef;--line:#d5dedf;--line2:#b9c7c9;--field:#6f8589;--soft:#4a6166;--bad:#b3261e;--badbg:#b3261e;--accent:#0b5563;--warn:#fbe3e1;--note:#fff1e6;--sel:#ffe3cc;--add:#d3ecd9;--cut:#fbdcd8}
+:root[data-theme=dark]{color-scheme:dark;--bg:#12191c;--ink:#e6eef0;--panel:#1e2a2e;--line:#2f3d42;--line2:#4a5c62;--field:#7d9398;--soft:#a9bcc1;--bad:#ff9a90;--badbg:#b3261e;--accent:#17697a;--warn:#4a2320;--note:#33261a;--sel:#5a3a1e;--add:#1f4029;--cut:#4d2522}
+:root{--tap:44px;--tap2:40px;--sp:1;--fs:1}
+:root[data-size=compact]{--tap:30px;--tap2:27px;--sp:.62}
+:root[data-text=small]{--fs:.87}:root[data-text=large]{--fs:1.15}
+html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink)}
+button:disabled{cursor:default}button:disabled,input:disabled{opacity:.55}
+
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ff8a3d;outline-offset:2px}
+.grip{display:none}.bottom>*,.pages,.main{overscroll-behavior:contain}.top{display:grid;grid-template-columns:232px minmax(0,1fr)}
+.bottom{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr)}
+.pages{display:flex;flex-direction:column;gap:6px}
+@media(min-width:761px){.pages{position:absolute;inset:44px 6px 10px 16px;overflow-y:auto;padding-right:8px}.pages>*{flex:none}}
+@media(min-width:761px) and (min-height:640px){
+.app{height:100vh}.main,.bottom{min-height:0}
+.bottom>*{overflow-y:auto}.files{min-height:0}
+.top{height:calc((100vh - 120px) * var(--split) / 100)}.stage{display:flex;flex-direction:column}.fit{flex:1 1 0;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}.fit .plate{width:min(100cqw,720px,calc((100cqh - 20px) * var(--ratio) + 20px))!important}
+.grip{display:flex!important}
+}
+@media(max-width:760px){
+.top,.bottom{grid-template-columns:minmax(0,1fr)}
+.pages{flex-direction:row;overflow-x:auto;padding-bottom:4px}.pages>*{flex:none}
+.files{height:75vh}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<template id="view">
+<div class="app" style="--split: {{split}}; min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; font-family: system-ui, sans-serif; font-size: calc(15px * var(--fs)); line-height: 1.4; color: var(--ink); background: var(--bg)">
+
+<header style="flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--sp)) calc(14px * var(--sp)); padding: calc(8px * var(--sp)) calc(16px * var(--sp)); border-bottom: 1px solid var(--line)">
+<h1 style="margin: 0; font-size: calc(18px * var(--fs)); font-weight: 700">openHASP Editor</h1>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))">
+<sc-for list="{{plates}}" as="p"><button onClick="{{p.pick}}" aria-pressed="{{p.on}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 2px solid {{p.ring}}; border-radius: 10px; background: var(--bg); font-weight: 600">{{p.name}}</button></sc-for>
+<button onClick="{{openAdd}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Add plate</button>
+</div>
+<div style="flex: 1 1 0"></div>
+<div style="position: relative; z-index: 70"><button onClick="{{toggleView}}" aria-expanded="{{viewOpen}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">View</button>
+<sc-if value="{{viewOpen}}"><button onClick="{{toggleView}}" tabindex="-1" aria-hidden="true" style="position: fixed; inset: 0; width: 100%; border: 0; background: transparent; cursor: default"></button>
+<section aria-label="View settings" style="position: absolute; top: 100%; right: 0; margin-top: calc(6px * var(--sp)); box-sizing: border-box; width: min(320px, calc(100vw - 32px)); padding: calc(6px * var(--sp)) calc(6px * var(--sp)) calc(16px * var(--sp)) calc(16px * var(--sp)); border: 1px solid var(--line2); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.4); background: var(--bg);">
+<div style="display: flex; align-items: center"><h2 style="flex: 1 1 0; margin: 0; font-size: calc(17px * var(--fs))">View</h2><button onClick="{{toggleView}}" aria-label="Close" style="flex: none; width: var(--tap); height: var(--tap); border: 0; border-radius: 10px; background: transparent; font-size: calc(24px * var(--fs)); line-height: 1">×</button></div>
+<h3 style="margin: 4px 0 calc(6px * var(--sp)); font-size: calc(14px * var(--fs))">Colours</h3><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{themes}}" as="v"><button onClick="{{v.pick}}" aria-pressed="{{v.on}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 2px solid {{v.ring}}; border-radius: 10px; background: {{v.bg}}; font-weight: 600">{{v.name}}</button></sc-for></div><h3 style="margin: calc(14px * var(--sp)) 0 calc(6px * var(--sp)); font-size: calc(14px * var(--fs))">Boxes and spacing</h3><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{sizes}}" as="v"><button onClick="{{v.pick}}" aria-pressed="{{v.on}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 2px solid {{v.ring}}; border-radius: 10px; background: {{v.bg}}; font-weight: 600">{{v.name}}</button></sc-for></div><h3 style="margin: calc(14px * var(--sp)) 0 calc(6px * var(--sp)); font-size: calc(14px * var(--fs))">Text size</h3><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{texts}}" as="v"><button onClick="{{v.pick}}" aria-pressed="{{v.on}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 2px solid {{v.ring}}; border-radius: 10px; background: {{v.bg}}; font-weight: 600">{{v.name}}</button></sc-for></div>
+</section></sc-if></div>
+</header>
+<sc-if value="{{notice}}"><div role="status" style="position: fixed; z-index: 90; left: 50%; bottom: 16px; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: calc(8px * var(--sp)); padding: calc(6px * var(--sp)) calc(6px * var(--sp)) calc(6px * var(--sp)) calc(16px * var(--sp)); border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); background: {{noticeBg}}"><span style="flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere">{{notice}}</span><button onClick="{{clearNotice}}" aria-label="Close" style="flex: none; width: var(--tap); height: var(--tap); border: 0; border-radius: 10px; background: transparent; font-size: calc(24px * var(--fs)); line-height: 1">×</button></div></sc-if>
+<sc-if value="{{hasPlate}}">
+<div style="flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--sp)) calc(14px * var(--sp)); padding: calc(8px * var(--sp)) calc(16px * var(--sp)); border-bottom: 1px solid var(--line)">
+<div style="display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 10px; background: var(--panel)">
+<sc-for list="{{views}}" as="v"><button onClick="{{v.pick}}" aria-pressed="{{v.on}}" style="min-height: var(--tap2); padding: 0 calc(13px * var(--sp)); border: 0; border-radius: 8px; font-weight: 600; background: {{v.bg}}">{{v.name}}</button></sc-for>
+</div>
+<span aria-live="polite" style="flex: 1 1 120px; color: var(--soft)">{{saveState}}</span>
+<button onClick="{{undo}}" disabled="{{noUndo}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600; opacity: {{undoFade}}">Undo</button>
+<button onClick="{{toggleDeploy}}" aria-expanded="{{deployOpen}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">{{deployLabel}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{deployOpen}}">
+<div style="position: relative; z-index: 60; flex: none; height: 0">
+<button onClick="{{toggleDeploy}}" tabindex="-1" aria-hidden="true" style="position: fixed; inset: 0; width: 100%; border: 0; background: rgba(0,0,0,.35); cursor: default"></button>
+<section aria-label="Save" style="position: absolute; top: 8px; right: 16px; box-sizing: border-box; width: min(520px, calc(100% - 32px)); max-height: 70vh; overflow-y: auto; padding: calc(8px * var(--sp)) calc(8px * var(--sp)) calc(16px * var(--sp)) calc(16px * var(--sp)); border: 1px solid var(--line2); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.4); background: var(--bg);">
+<div style="display: flex; align-items: center; gap: calc(8px * var(--sp))"><h2 style="flex: 1 1 0; margin: 0; font-size: calc(17px * var(--fs))">{{deployTitle}}</h2><button onClick="{{toggleDeploy}}" aria-label="Close" style="flex: none; width: var(--tap); height: var(--tap); border: 0; border-radius: 10px; background: transparent; font-size: calc(24px * var(--fs)); line-height: 1">×</button></div>
+<div style="padding-right: calc(8px * var(--sp))">
+<sc-for list="{{changes}}" as="c"><div style="padding: 2px 0"><strong>{{c.name}}</strong> {{c.what}}</div></sc-for>
+<sc-if value="{{canSave}}"><label for="msg" style="display: block; margin: calc(10px * var(--sp)) 0 4px; font-weight: 600">Note for the history (optional)</label><input id="msg" value="{{msg}}" onChange="{{setMsg}}" placeholder="What did you change?" style="width: 100%; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"></sc-if>
+</div>
+<div style="padding: calc(12px * var(--sp)) calc(8px * var(--sp)) 0 0">
+<div style="display: flex; flex-wrap: wrap; gap: calc(8px * var(--sp))">
+<sc-if value="{{canSave}}"><button onClick="{{saveVersion}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">Save version</button></sc-if>
+<sc-if value="{{canSend}}"><button onClick="{{send}}" disabled="{{busy}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">{{sendName}}</button></sc-if>
+<sc-if value="{{canYaml}}"><button onClick="{{openYamlSave}}" disabled="{{busy}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">Save YAML to Home Assistant</button></sc-if>
+</div>
+<p style="margin: calc(10px * var(--sp)) 0">{{deployNote}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: calc(8px * var(--sp))">
+<button onClick="{{copyPages}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Copy pages.jsonl</button><button onClick="{{getPages}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Download pages</button>
+<sc-if value="{{hasYaml}}"><button onClick="{{copyYaml}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Copy YAML</button><button onClick="{{getYaml}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Download YAML</button></sc-if>
+</div>
+</div>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{viewAdd}}">
+<main class="main" style="flex: 1 1 auto; overflow-y: auto; padding: calc(20px * var(--sp)) calc(16px * var(--sp)) calc(32px * var(--sp))">
+<div style="max-width: 720px; margin: 0 auto">
+<h2 style="margin: 0 0 calc(14px * var(--sp)); font-size: calc(22px * var(--fs))">{{formTitle}}</h2>
+<sc-if value="{{hasFound}}"><p style="margin: 0 0 calc(6px * var(--sp)); font-weight: 600">Found in Home Assistant</p><div style="display: flex; flex-wrap: wrap; gap: calc(8px * var(--sp)); margin-bottom: calc(16px * var(--sp))"><sc-for list="{{foundPlates}}" as="f"><button onClick="{{f.pick}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{f.name}}</button></sc-for></div></sc-if>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: calc(14px * var(--sp)) calc(20px * var(--sp))">
+<sc-for list="{{form}}" as="f"><label style="display: block"><span style="display: block; margin-bottom: 4px; font-weight: 600">{{f.name}}</span><input aria-label="{{f.name}}" type="{{f.type}}" value="{{f.v}}" placeholder="{{f.ph}}" onChange="{{f.set}}" autocomplete="off" style="width: 100%; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><span style="display: block; margin-top: 3px; font-size: calc(13px * var(--fs)); color: var(--soft)">{{f.help}}</span></label></sc-for>
+</div>
+<sc-if value="{{adding}}">
+<h3 style="margin: calc(22px * var(--sp)) 0 calc(8px * var(--sp)); font-size: calc(16px * var(--fs))">Where are its pages?</h3>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{sources}}" as="s"><button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 2px solid {{s.ring}}; border-radius: 10px; background: {{s.bg}}; font-weight: 600">{{s.name}}</button></sc-for></div>
+<sc-if value="{{srcFile}}"><label style="display: block; margin-top: calc(10px * var(--sp))"><span style="display: block; margin-bottom: 4px">pages.jsonl file</span><input type="file" onChange="{{pickPages}}" style="min-height: var(--tap)"></label></sc-if>
+</sc-if>
+<h3 style="margin: calc(22px * var(--sp)) 0 4px; font-size: calc(16px * var(--fs))">Its Home Assistant file</h3>
+<p style="margin: 0 0 calc(8px * var(--sp)); color: var(--soft)">{{yamlHelp}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{yamlFiles}}" as="s"><button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 2px solid {{s.ring}}; border-radius: 10px; background: {{s.bg}}; font-weight: 600; overflow-wrap: anywhere">{{s.name}}</button></sc-for></div>
+<sc-if value="{{yamlUpload}}"><label style="display: block; margin-top: calc(10px * var(--sp))"><span style="display: block; margin-bottom: 4px">YAML file</span><input type="file" onChange="{{pickYaml}}" style="min-height: var(--tap)"></label></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: calc(8px * var(--sp)); margin-top: calc(24px * var(--sp))"><button onClick="{{submitForm}}" disabled="{{busy}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">{{submitName}}</button>
+<sc-if value="{{canCancel}}"><button onClick="{{cancelAdd}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Cancel</button></sc-if></div>
+<sc-if value="{{editingPlate}}">
+<h3 style="margin: calc(30px * var(--sp)) 0 calc(8px * var(--sp)); font-size: calc(16px * var(--fs))">On the plate now</h3>
+<sc-if value="{{ctlWait}}"><p style="margin: 0 0 calc(10px * var(--sp)); color: var(--soft)">Asking Home Assistant…</p></sc-if>
+<sc-if value="{{hasLight}}"><div role="group" aria-label="Backlight" style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(6px * var(--sp)) calc(12px * var(--sp)); padding: calc(10px * var(--sp)) 0; border-top: 1px solid var(--line)"><div style="flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere"><strong>Backlight</strong><div style="color: var(--soft)">{{lightState}}</div></div><div style="display: flex; gap: calc(6px * var(--sp))"><sc-for list="{{lightOns}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" disabled="{{lightLocked}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600">{{a.name}}</button></sc-for></div><input type="range" min="1" max="100" aria-label="Backlight brightness" value="{{dim}}" onChange="{{setDim}}" disabled="{{lightLocked}}" style="flex: 1 1 200px; min-width: 0; min-height: var(--tap); accent-color: var(--accent)"><span style="flex: 0 0 44px; text-align: right">{{dimText}}</span></div></sc-if>
+<sc-if value="{{hasPageNo}}"><div role="group" aria-label="Page number" style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(6px * var(--sp)) calc(12px * var(--sp)); padding: calc(10px * var(--sp)) 0; border-top: 1px solid var(--line)"><div style="flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere"><strong>Page number</strong><div style="color: var(--soft)">{{pageNow}}</div></div><div style="flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{pageGo}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" disabled="{{pageLocked}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600">{{a.name}}</button></sc-for></div></div></sc-if>
+<sc-if value="{{hasRestart}}"><div role="group" aria-label="Restart" style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(6px * var(--sp)) calc(12px * var(--sp)); padding: calc(10px * var(--sp)) 0; border-top: 1px solid var(--line)"><div style="flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere"><strong>Restart</strong><div style="color: var(--soft)">The screen goes blank while it starts again.</div></div><button onClick="{{restart}}" disabled="{{restartLocked}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{restartName}}</button></div></sc-if>
+<sc-if value="{{ctlNote}}"><p style="margin: calc(6px * var(--sp)) 0 calc(10px * var(--sp)); color: var(--soft)">{{ctlNote}}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: calc(8px * var(--sp))"><button onClick="{{fetchPages}}" disabled="{{busy}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Get its pages again</button><button onClick="{{takeShot}}" disabled="{{busy}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Take a screenshot</button></div>
+<sc-if value="{{shot}}"><img src="{{shot}}" alt="Screenshot from the plate" style="display: block; max-width: 100%; margin-top: calc(12px * var(--sp)); border-radius: 8px"></sc-if>
+<h3 style="margin: calc(30px * var(--sp)) 0 calc(8px * var(--sp)); font-size: calc(16px * var(--fs))">Remove from this app</h3>
+<p style="margin: 0 0 calc(8px * var(--sp)); color: var(--soft)">The plate and Home Assistant aren't changed.</p>
+<button onClick="{{removePlate}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600; color: var(--bad)">{{removeName}}</button>
+<p style="margin: calc(30px * var(--sp)) 0 0; font-size: calc(13px * var(--fs)); color: var(--soft)">openHASP Editor {{version}} beta. Preview colours are approximate.</p>
+</sc-if>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{viewYamlSave}}">
+<main class="main" style="flex: 1 1 auto; overflow-y: auto; padding: calc(20px * var(--sp)) calc(16px * var(--sp)) calc(32px * var(--sp))">
+<div style="max-width: 960px; margin: 0 auto">
+<h2 style="margin: 0; font-size: calc(22px * var(--fs))">Save YAML to Home Assistant</h2>
+<p style="margin: 2px 0 calc(14px * var(--sp)); color: var(--soft); overflow-wrap: anywhere">{{cmpPath}}</p>
+<sc-if value="{{cmpSame}}"><p>The file in Home Assistant already matches.</p></sc-if>
+<sc-if value="{{cmpMoved}}"><p style="margin: 0 0 calc(12px * var(--sp)); padding: calc(8px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--warn)">This file has been changed outside the app since it was last read. Anything marked − below will be lost.</p></sc-if>
+<sc-if value="{{savedBad}}"><div style="margin: 0 0 calc(14px * var(--sp)); padding: calc(10px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--warn)"><strong>Home Assistant found a problem, so nothing was reloaded.</strong><div style="white-space: pre-wrap; overflow-wrap: anywhere">{{savedProblem}}</div><button onClick="{{putBack}}" disabled="{{busy}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; margin-top: calc(10px * var(--sp))">Put the old file back</button></div></sc-if>
+<sc-if value="{{savedNote}}"><p>{{savedNote}}</p></sc-if>
+<sc-if value="{{cmpAsk}}"><p style="margin: 0 0 calc(10px * var(--sp))">A copy of the current file is kept first. Then Home Assistant checks the new one and reloads the plate.</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: calc(8px * var(--sp)); margin-bottom: calc(14px * var(--sp))"><sc-if value="{{cmpAsk}}"><button onClick="{{doYamlSave}}" disabled="{{busy}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">Save it</button></sc-if><button onClick="{{closeYamlSave}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Back</button></div>
+<sc-if value="{{cmpAsk}}"><pre style="margin: 0; padding: calc(10px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--panel); font: calc(13px * var(--fs))/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere"><sc-for list="{{cmpLines}}" as="l"><span style="display: block; background: {{l.bg}}">{{l.t}}</span></sc-for></pre></sc-if>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{viewReplace}}">
+<main class="main" style="flex: 1 1 auto; overflow-y: auto; padding: calc(20px * var(--sp)) calc(16px * var(--sp)) calc(32px * var(--sp))">
+<div style="max-width: 960px; margin: 0 auto">
+<h2 style="margin: 0 0 calc(14px * var(--sp)); font-size: calc(22px * var(--fs))">Find and replace</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: calc(12px * var(--sp)) calc(20px * var(--sp))">
+<label><span style="display: block; margin-bottom: 4px; font-weight: 600">Find</span><input aria-label="Find" value="{{repFind}}" onChange="{{setRepFind}}" placeholder="bedroom" autocomplete="off" autocapitalize="none" spellcheck="false" style="width: 100%; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"></label>
+<label><span style="display: block; margin-bottom: 4px; font-weight: 600">Replace with</span><input aria-label="Replace with" value="{{repTo}}" onChange="{{setRepTo}}" placeholder="lounge" autocomplete="off" autocapitalize="none" spellcheck="false" style="width: 100%; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"></label>
+</div>
+<div role="group" aria-label="Look in" style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp)); margin-top: calc(12px * var(--sp))"><sc-for list="{{repWhere}}" as="s"><button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 2px solid {{s.ring}}; border-radius: 10px; background: {{s.bg}}; font-weight: 600">{{s.name}}</button></sc-for><button onClick="{{toggleExact}}" aria-pressed="{{repExact.on}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 2px solid {{repExact.ring}}; border-radius: 10px; background: {{repExact.bg}}; font-weight: 600">Match capitals</button></div>
+<div role="group" aria-label="Pages" style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp)); margin-top: calc(8px * var(--sp))"><sc-for list="{{repPages}}" as="s"><button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 2px solid {{s.ring}}; border-radius: 10px; background: {{s.bg}}; font-weight: 600">{{s.name}}</button></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--sp)) calc(16px * var(--sp)); margin: calc(18px * var(--sp)) 0 calc(10px * var(--sp))"><strong aria-live="polite" style="flex: 1 1 200px">{{repCount}}</strong><button onClick="{{repAll}}" disabled="{{repNone}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">{{repAllName}}</button></div>
+<sc-if value="{{repMissing}}"><p style="margin: 0 0 calc(10px * var(--sp)); padding: calc(8px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--warn); overflow-wrap: anywhere">{{repMissing}}</p></sc-if>
+<sc-for list="{{repHits}}" as="h"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--sp)) calc(16px * var(--sp)); padding: calc(10px * var(--sp)) 0; border-top: 1px solid var(--line)"><div style="flex: 1 1 340px; min-width: 0"><strong>{{h.name}}</strong> <span style="color: var(--soft)">{{h.k}}, {{h.label}}</span><div style="font: calc(13px * var(--fs))/1.5 ui-monospace, monospace; overflow-wrap: anywhere"><div style="padding: 2px calc(6px * var(--sp)); background: var(--cut)">{{h.was}}</div><div style="padding: 2px calc(6px * var(--sp)); background: var(--add)">{{h.now}}</div></div></div><div style="display: flex; gap: calc(6px * var(--sp))"><button onClick="{{h.one}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Replace</button><button onClick="{{h.show}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Show</button></div></div></sc-for>
+<sc-if value="{{repMore}}"><p style="color: var(--soft)">{{repMore}}</p></sc-if>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{viewCopy}}">
+<main class="main" style="flex: 1 1 auto; overflow-y: auto; padding: calc(20px * var(--sp)) calc(16px * var(--sp)) calc(32px * var(--sp))">
+<div style="max-width: 860px; margin: 0 auto">
+<h2 style="margin: 0; font-size: calc(22px * var(--fs))">{{copyTitle}}</h2>
+<p style="margin: 2px 0 calc(18px * var(--sp)); color: var(--soft)">{{copyWhat}}</p>
+<h3 style="margin: 0 0 calc(8px * var(--sp)); font-size: calc(16px * var(--fs))">To which plate?</h3>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{copyPlates}}" as="s"><button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 2px solid {{s.ring}}; border-radius: 10px; background: {{s.bg}}; font-weight: 600">{{s.name}}</button></sc-for></div>
+<h3 style="margin: calc(20px * var(--sp)) 0 calc(8px * var(--sp)); font-size: calc(16px * var(--fs))">Which page?</h3>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{copyToPages}}" as="s"><button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 2px solid {{s.ring}}; border-radius: 10px; background: {{s.bg}}; font-weight: 600">{{s.name}}</button></sc-for></div>
+<sc-if value="{{sizeDiff}}"><h3 style="margin: calc(20px * var(--sp)) 0 4px; font-size: calc(16px * var(--fs))">Size</h3><p style="margin: 0 0 calc(8px * var(--sp)); color: var(--soft)">{{sizeText}}</p><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><button onClick="{{setFit}}" aria-pressed="{{fit.on}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 2px solid {{fit.ring}}; border-radius: 10px; background: {{fit.bg}}; font-weight: 600">Resize to fit</button><button onClick="{{setNoFit}}" aria-pressed="{{noFit.on}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 2px solid {{noFit.ring}}; border-radius: 10px; background: {{noFit.bg}}; font-weight: 600">Keep the same size</button></div></sc-if>
+<sc-if value="{{hasSwaps}}">
+<h3 style="margin: calc(20px * var(--sp)) 0 4px; font-size: calc(16px * var(--fs))">What should it control there?</h3>
+<p style="margin: 0 0 calc(8px * var(--sp)); color: var(--soft)">Names that match the other plate's room are filled in. Change any that aren't right.</p>
+<datalist id="ents"><sc-for list="{{entList}}" as="e"><option value="{{e.id}}"></option></sc-for></datalist>
+<sc-for list="{{swaps}}" as="x"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 4px calc(16px * var(--sp)); align-items: center; padding: calc(8px * var(--sp)) 0; border-top: 1px solid var(--line)"><span style="overflow-wrap: anywhere">{{x.id}}</span><span><input aria-label="Replacement for {{x.id}}" list="ents" value="{{x.to}}" onChange="{{x.set}}" autocomplete="off" spellcheck="false" style="width: 100%; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><span style="font-size: calc(13px * var(--fs)); color: var(--soft)">{{x.note}}</span></span></div></sc-for>
+</sc-if>
+<sc-if value="{{navNote}}"><p style="margin: calc(16px * var(--sp)) 0 0; padding: calc(8px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--note)">{{navNote}}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: calc(8px * var(--sp)); margin-top: calc(20px * var(--sp))"><button onClick="{{copyNow}}" disabled="{{copyBlocked}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">Copy it</button><button onClick="{{cancelCopy}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Cancel</button></div>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{viewHistory}}">
+<main class="main" style="flex: 1 1 auto; overflow-y: auto; padding: calc(20px * var(--sp)) calc(16px * var(--sp)) calc(32px * var(--sp))">
+<div style="max-width: 960px; margin: 0 auto">
+<h2 style="margin: 0 0 calc(12px * var(--sp)); font-size: calc(22px * var(--fs))">Saved versions</h2>
+<sc-for list="{{versions}}" as="h">
+<div style="padding: calc(10px * var(--sp)) 0; border-top: 1px solid var(--line)">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--sp)) calc(16px * var(--sp))"><div style="flex: 1 1 260px; min-width: 0"><strong>{{h.message}}</strong><div style="color: var(--soft)">{{h.when}}</div></div><button onClick="{{h.see}}" aria-expanded="{{h.open}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">What changed</button><button onClick="{{h.restore}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Bring back</button></div>
+<sc-if value="{{h.open}}"><pre style="max-height: 340px; overflow: auto; margin: calc(10px * var(--sp)) 0 0; padding: calc(10px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--panel); font: calc(13px * var(--fs))/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere"><sc-for list="{{h.lines}}" as="l"><span style="display: block; background: {{l.bg}}">{{l.t}}</span></sc-for></pre></sc-if>
+</div>
+</sc-for>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{viewDesign}}">
+<main class="main" style="flex: 1 1 auto; display: flex; flex-direction: column">
+<div class="top" style="flex: none">
+<nav aria-label="Pages" style="position: relative; padding: calc(14px * var(--sp)) calc(16px * var(--sp)); background: var(--panel); min-width: 0">
+<h2 style="margin: 0 0 calc(8px * var(--sp)); font-size: calc(15px * var(--fs)); font-weight: 700">Pages</h2>
+<div class="pages">
+<sc-for list="{{pages}}" as="p">
+<button onClick="{{p.pick}}" aria-pressed="{{p.on}}" style="display: flex; align-items: center; gap: calc(10px * var(--sp)); padding: calc(5px * var(--sp)); border: 2px solid {{p.ring}}; border-radius: 10px; background: var(--bg); text-align: left; font-weight: 600; line-height: 1.2">
+<span aria-hidden="true" style="position: relative; flex: none; width: {{p.tw}}; height: {{p.th}}; border-radius: 4px; background: #10181b; overflow: hidden">
+<sc-for list="{{p.blocks}}" as="b">
+<span style="position: absolute; left: {{b.l}}; top: {{b.t}}; width: {{b.w}}; height: {{b.h}}; background: {{b.c}}; border-radius: 1px"></span>
+</sc-for>
+</span>
+<span style="padding-right: calc(8px * var(--sp))">{{p.name}}</span>
+</button>
+</sc-for>
+<button onClick="{{addPage}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Add page</button>
+</div>
+</nav>
+
+<section class="stage" aria-label="Preview" style="--ratio: {{ratioN}}; padding: calc(12px * var(--sp)) calc(16px * var(--sp)) calc(18px * var(--sp)); background: #1c4a55; color: #fff; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--sp)) calc(14px * var(--sp)); margin-bottom: calc(12px * var(--sp))">
+<div style="display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: #12353d">
+<button onClick="{{setEdit}}" aria-pressed="{{editing}}" style="min-height: var(--tap2); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 8px; font-weight: 600; background: {{editBg}}; color: {{editFg}}">Edit</button>
+<button onClick="{{setTry}}" aria-pressed="{{trying}}" style="min-height: var(--tap2); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 8px; font-weight: 600; background: {{tryBg}}; color: {{tryFg}}">Try it</button>
+</div>
+<button onClick="{{toggleHidden}}" aria-pressed="{{hiddenOn}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid #7fa0a8; border-radius: 10px; background: {{hiddenBg}}; color: {{hiddenFg}}; font-weight: 600">Show hidden</button>
+<span aria-live="polite" style="flex: 1 1 200px; color: #dfeaec; overflow-wrap: anywhere">{{hint}}</span>
+</div>
+<div class="fit"><div class="plate" style="width: min(100%, 720px); margin: 0 auto; box-sizing: border-box; padding: 10px; border-radius: 14px; background: #f4f6f6">
+<div data-screen style="position: relative; width: 100%; aspect-ratio: {{ratio}}; container-type: inline-size; background: #10181b; font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif; border-radius: 3px; overflow: hidden">
+<sc-for list="{{objs}}" as="o">
+<button onClick="{{o.tap}}" onPointerDown="{{o.down}}" aria-label="{{o.aria}}" tabIndex="{{o.tab}}" style="position: absolute; left: {{o.l}}; top: {{o.t}}; width: {{o.w}}; height: {{o.h}}; box-sizing: border-box; padding: 0 {{o.pad}}; border: {{o.border}}; border-radius: {{o.r}}; background: {{o.bg}}; color: {{o.fg}}; font-size: {{o.fs}}; font-weight: 500; line-height: 1.22; display: flex; flex-direction: column; align-items: {{o.ai}}; justify-content: {{o.jc}}; white-space: nowrap; outline: {{o.ring}}; outline-offset: 0; touch-action: {{o.ta}}; overflow: {{o.ov}}; opacity: {{o.op}}; font-family: inherit; z-index: {{o.z}}; pointer-events: {{o.pe}}">
+<sc-if value="{{o.isSlider}}"><span style="position: absolute; left: 0; bottom: 0; width: {{o.sw}}; height: {{o.sh}}; background: #46b4c8; border-radius: inherit"></span><span style="position: absolute; left: {{o.kx}}; top: {{o.ky}}; width: 3.6cqw; height: 3.6cqw; margin: -1.8cqw 0 0 -1.8cqw; border-radius: 50%; background: #d9f3f8"></span></sc-if>
+<sc-if value="{{o.arc}}"><svg aria-hidden="true" viewBox="0 0 100 100" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="{{o.arcBack}}" fill="none" stroke="#32464e" stroke-width="{{o.arcW}}" stroke-linecap="round"></path><path d="{{o.arcFront}}" fill="none" stroke="#46b4c8" stroke-width="{{o.arcW}}" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{o.bar}}"><span style="position: absolute; left: 0; bottom: 0; width: {{o.sw}}; height: {{o.sh}}; background: #46b4c8"></span></sc-if>
+<sc-if value="{{o.sw1}}"><span style="position: absolute; top: 8%; height: 84%; aspect-ratio: 1; left: {{o.swL}}; right: {{o.swR}}; border-radius: 50%; background: #d9f3f8"></span></sc-if>
+<sc-for list="{{o.lines}}" as="ln">
+<span style="position: relative; display: flex; align-items: center; height: 1.22em; flex: none">
+<sc-for list="{{ln.segs}}" as="g">
+<sc-if value="{{g.d}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="display: block; width: 1em; height: 1em; transform: {{g.rot}}"><path d="{{g.d}}" fill="currentColor" fill-rule="evenodd"></path></svg></sc-if>
+<sc-if value="{{g.t}}"><span style="white-space: pre">{{g.t}}</span></sc-if>
+</sc-for>
+</span>
+</sc-for>
+</button>
+</sc-for>
+</div>
+</div>
+</div>
+</section>
+</div>
+
+<div class="grip" role="separator" aria-orientation="horizontal" aria-label="Preview size" aria-valuenow="{{split}}" aria-valuemin="25" aria-valuemax="75" tabindex="0" onPointerDown="{{gripDown}}" onKeyDown="{{gripKey}}" style="flex: none; align-items: center; justify-content: center; height: 16px; background: var(--panel); cursor: ns-resize; touch-action: none"><span style="width: 56px; height: 5px; border-radius: 3px; background: var(--field)"></span></div>
+<div class="bottom" style="flex: 1 1 auto">
+<section aria-label="Objects" style="padding: calc(14px * var(--sp)) calc(16px * var(--sp)); border-right: 1px solid var(--line); min-width: 0">
+<h2 style="margin: 0 0 calc(8px * var(--sp)); font-size: calc(17px * var(--fs)); font-weight: 700">{{pageName}}</h2>
+<input aria-label="Find an object" value="{{find}}" onChange="{{setFind}}" placeholder="Find by name or ID" style="width: 100%; min-height: var(--tap); box-sizing: border-box; margin-bottom: calc(8px * var(--sp)); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)">
+<sc-for list="{{items}}" as="i">
+<button data-item="{{i.key}}" onClick="{{i.pick}}" aria-pressed="{{i.on}}" style="display: flex; align-items: center; gap: calc(8px * var(--sp)); width: 100%; min-height: var(--tap); padding: 4px calc(10px * var(--sp)) 4px {{i.pad}}; border: 0; border-radius: 8px; background: {{i.bg}}; text-align: left">
+<span style="flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{i.name}}</span>
+<sc-if value="{{i.bad}}"><span style="flex: none; padding: 1px calc(8px * var(--sp)); border-radius: 6px; background: var(--badbg); color: #fff; font-size: calc(13px * var(--fs)); font-weight: 600">Check</span></sc-if>
+<span style="flex: none; font-size: calc(13px * var(--fs)); color: var(--soft)">{{i.kind}}</span>
+</button>
+</sc-for>
+<button onClick="{{copyPage}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600; margin-top: calc(8px * var(--sp))">Copy this page</button>
+<h3 style="margin: calc(14px * var(--sp)) 0 calc(6px * var(--sp)); font-size: calc(14px * var(--fs)); font-weight: 600; color: var(--soft)">Add to this page</h3>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))">
+<sc-for list="{{adders}}" as="a">
+<button onClick="{{a.add}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{a.name}}</button>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Selected object" style="padding: calc(14px * var(--sp)) calc(20px * var(--sp)) calc(24px * var(--sp)); min-width: 0">
+<sc-if value="{{noSel}}"><p style="margin: 0; color: var(--soft)">Tap something on the preview or in the list to change it.</p></sc-if>
+<sc-if value="{{hasSel}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--sp)) calc(16px * var(--sp)); margin-bottom: calc(12px * var(--sp))">
+<h2 style="margin: 0; font-size: calc(17px * var(--fs)); font-weight: 700">{{selName}} <span style="font-weight: 500; color: var(--soft)">{{selKey}}</span></h2>
+<div style="display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--panel)">
+<sc-for list="{{tabs}}" as="t">
+<button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="min-height: var(--tap2); padding: 0 calc(14px * var(--sp)); border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}">{{t.name}}</button>
+</sc-for>
+</div>
+<div style="flex: 1 1 0"></div>
+<button onClick="{{copySel}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Copy to…</button>
+<button onClick="{{remove}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 0; background: transparent; color: var(--bad); font-weight: 600">Delete</button>
+</div>
+<sc-for list="{{selIssues}}" as="s">
+<p style="margin: 0 0 calc(10px * var(--sp)); padding: calc(8px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--warn)">{{s.what}}</p>
+</sc-for>
+
+<sc-if value="{{picking}}">
+<div style="max-width: 560px">
+<label for="ent-search" style="display: block; margin-bottom: calc(6px * var(--sp)); font-weight: 600">{{pickTitle}}</label>
+<div style="display: flex; gap: calc(8px * var(--sp)); margin-bottom: calc(8px * var(--sp))">
+<input id="ent-search" value="{{q}}" onChange="{{setQ}}" placeholder="Search, e.g. lamps" style="flex: 1 1 auto; min-width: 0; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)">
+<button onClick="{{closePick}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Cancel</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp)); margin-bottom: calc(8px * var(--sp))"><sc-for list="{{pickScope}}" as="v"><button onClick="{{v.pick}}" aria-pressed="{{v.on}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 2px solid {{v.ring}}; border-radius: 10px; background: {{v.bg}}; font-weight: 600">{{v.name}}</button></sc-for></div>
+<sc-if value="{{noFound}}"><p style="color: var(--soft)">{{noFound}}</p></sc-if>
+<sc-for list="{{found}}" as="e">
+<button onClick="{{e.pick}}" style="display: block; width: 100%; min-height: var(--tap); padding: calc(6px * var(--sp)) calc(10px * var(--sp)); border: 0; border-bottom: 1px solid var(--line); background: var(--bg); text-align: left; overflow-wrap: anywhere"><strong style="font-weight: 600">{{e.name}}</strong> <span style="color: var(--soft)">{{e.id}}</span><span style="float: right; margin-left: calc(10px * var(--sp)); color: var(--soft)">{{e.state}}</span></button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{tabActions}}">
+<sc-if value="{{fixing}}">
+<section aria-label="Suggested fix" style="margin-bottom: calc(16px * var(--sp)); padding: calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 12px">
+<h3 style="margin: 0 0 calc(8px * var(--sp)); font-size: calc(16px * var(--fs)); font-weight: 700">{{fixTitle}}</h3>
+<sc-if value="{{fixBusy}}"><p style="margin: 0; color: var(--soft)">Trying it in Home Assistant…</p></sc-if>
+<sc-if value="{{fixReady}}">
+<sc-if value="{{hasFix}}"><div style="font: calc(13px * var(--fs))/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap"><div style="padding: calc(6px * var(--sp)) calc(8px * var(--sp)); background: var(--cut)">{{fixWas}}</div><div style="padding: calc(6px * var(--sp)) calc(8px * var(--sp)); background: var(--add)">{{fixNow}}</div></div><p style="margin: calc(8px * var(--sp)) 0">{{fixNote}}</p></sc-if>
+<sc-if value="{{noFix}}"><p style="margin: 0 0 calc(8px * var(--sp)); overflow-wrap: anywhere">{{noFixText}}</p></sc-if>
+<sc-for list="{{fixGone}}" as="g"><div style="margin: 0 0 calc(10px * var(--sp))"><p style="margin: 0 0 calc(6px * var(--sp)); overflow-wrap: anywhere">{{g.text}}</p><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{g.opts}}" as="a"><button onClick="{{a.pick}}" style="min-height: var(--tap); padding: 0 calc(10px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{a.name}}</button></sc-for></div></div></sc-for>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-if value="{{hasFix}}"><button onClick="{{useFix}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">Use this</button></sc-if><button onClick="{{closeFix}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Cancel</button></div>
+</sc-if>
+</section>
+</sc-if>
+<sc-if value="{{showing}}">
+<section aria-label="Choose what to show" style="margin-bottom: calc(16px * var(--sp)); padding: calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 12px">
+<div style="display: flex; align-items: flex-start; gap: calc(10px * var(--sp)); margin-bottom: calc(8px * var(--sp))"><h3 style="flex: 1 1 0; min-width: 0; margin: 0; font-size: calc(16px * var(--fs)); font-weight: 700; overflow-wrap: anywhere">{{showTitle}}</h3><button onClick="{{showOtherEnt}}" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Change entity</button></div>
+<sc-if value="{{showBusy}}"><p style="margin: 0; color: var(--soft)">Asking Home Assistant…</p></sc-if>
+<sc-if value="{{showReady}}">
+<sc-if value="{{showCustom}}"><p style="margin: 0 0 calc(10px * var(--sp)); padding: calc(8px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--note)">This has its own template. Choosing <strong>Use this</strong> replaces it.</p></sc-if>
+<sc-if value="{{showOffline}}"><p style="margin: 0 0 calc(10px * var(--sp)); padding: calc(8px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--note)">{{showOffline}}</p></sc-if>
+<sc-if value="{{showNear}}"><div style="margin: 0 0 calc(10px * var(--sp)); padding: calc(8px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--warn); overflow-wrap: anywhere">{{showNear}}<div style="margin-top: calc(6px * var(--sp))"><button onClick="{{useNear}}" style="min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">{{nearName}}</button></div></div></sc-if>
+<sc-if value="{{showSrcsOn}}"><div style="display: flex; align-items: center; gap: calc(10px * var(--sp)); margin-bottom: calc(10px * var(--sp))"><span style="flex: 1 1 0; min-width: 0; overflow-wrap: anywhere">Uses: <strong>{{srcNow}}</strong></span><button onClick="{{toggleSrc}}" aria-expanded="{{srcOpen}}" aria-label="Choose a different value" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{srcBtn}}</button></div>
+<sc-if value="{{srcOpen}}"><div style="margin-bottom: calc(12px * var(--sp))"><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{showSrcs}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" style="min-height: var(--tap); max-width: 100%; padding: 0 calc(12px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600; overflow-wrap: anywhere">{{a.name}} <span style="font-weight: 400; color: var(--soft)">{{a.val}}</span></button></sc-for></div></div></sc-if></sc-if>
+<div style="margin-bottom: calc(12px * var(--sp))"><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{showHows}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" style="min-height: var(--tap); max-width: 100%; padding: 0 calc(12px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600; overflow-wrap: anywhere">{{a.name}}</button></sc-for></div></div>
+<sc-if value="{{showAs}}"><strong style="display: block; margin-bottom: calc(6px * var(--sp))">How should it look?</strong>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp)); margin-bottom: calc(10px * var(--sp))"><sc-for list="{{fmts}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" style="min-height: var(--tap); max-width: 100%; padding: 0 calc(12px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600; overflow-wrap: anywhere">{{a.name}} <span style="font-weight: 400; color: var(--soft)">{{a.val}}</span></button></sc-for></div>
+<sc-if value="{{calc}}"><div style="max-width: 640px"><sc-for list="{{calcs}}" as="w"><div style="display: flex; align-items: center; gap: calc(8px * var(--sp)); margin-bottom: calc(6px * var(--sp))"><span style="flex: 0 0 120px">{{w.name}}</span><input aria-label="{{w.name}}" value="{{w.v}}" placeholder="{{w.ph}}" onChange="{{w.set}}" autocomplete="off" spellcheck="false" style="flex: 1 1 0; min-width: 0; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"></div></sc-for></div></sc-if>
+<div style="max-width: 640px"><sc-for list="{{wraps}}" as="w"><div style="display: flex; align-items: center; gap: calc(8px * var(--sp)); margin-bottom: calc(6px * var(--sp))"><span style="flex: 0 0 120px">{{w.name}}</span><input aria-label="{{w.name}}" value="{{w.v}}" placeholder="{{w.ph}}" onChange="{{w.set}}" autocomplete="off" spellcheck="false" style="flex: 1 1 0; min-width: 0; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><sc-if value="{{w.isText}}"><button onClick="{{w.symbols}}" aria-label="{{w.symLabel}}" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Symbol</button></sc-if></div></sc-for></div>
+</sc-if>
+<sc-if value="{{showPick}}">
+<strong style="display: block; margin-bottom: calc(6px * var(--sp))">{{showAsk}}</strong>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{showStates}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" style="min-height: var(--tap); max-width: 100%; padding: 0 calc(12px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600; overflow-wrap: anywhere">{{a.tick}}{{a.name}}<sc-if value="{{a.isNow}}"> <span style="font-weight: 400; color: var(--soft)">{{a.now}}</span></sc-if></button></sc-for></div>
+<div style="display: flex; gap: calc(8px * var(--sp)); max-width: 420px; margin: calc(8px * var(--sp)) 0 calc(12px * var(--sp))"><input aria-label="Another state" value="{{stateNew}}" onChange="{{setStateNew}}" placeholder="Another state" autocapitalize="none" spellcheck="false" style="flex: 1 1 0; min-width: 0; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><button onClick="{{addStateNew}}" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Add state</button></div>
+<sc-if value="{{showRowsOn}}"><div style="max-width: 640px"><sc-for list="{{showRows}}" as="w"><div style="display: flex; align-items: center; gap: calc(8px * var(--sp)); margin-bottom: calc(6px * var(--sp))"><span style="flex: 0 0 96px; overflow-wrap: anywhere">{{w.s}}</span><sc-if value="{{w.isCol}}"><input type="color" aria-label="{{w.pickLabel}}" value="{{w.hex}}" onChange="{{w.set}}" style="flex: none; width: var(--tap); height: var(--tap); padding: 3px; border: 1px solid var(--field); border-radius: 10px; background: var(--bg)"></sc-if><input aria-label="{{w.label}}" value="{{w.v}}" onChange="{{w.set}}" spellcheck="false" style="flex: 1 1 0; min-width: 0; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><sc-if value="{{w.isText}}"><button onClick="{{w.symbols}}" aria-label="{{w.symLabel}}" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Symbol</button></sc-if></div></sc-for></div></sc-if>
+<sc-if value="{{showOther}}"><strong style="display: block; margin: calc(12px * var(--sp)) 0 calc(6px * var(--sp))">For any other state, show</strong><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{showOthers}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" style="min-height: var(--tap); max-width: 100%; padding: 0 calc(12px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600; overflow-wrap: anywhere">{{a.name}}</button></sc-for></div>
+<sc-if value="{{showOtherV}}"><div style="display: flex; align-items: center; gap: calc(8px * var(--sp)); max-width: 420px; margin-top: calc(6px * var(--sp))"><sc-if value="{{otherCol}}"><input type="color" aria-label="Pick colour for any other state" value="{{otherHex}}" onChange="{{setOther}}" style="flex: none; width: var(--tap); height: var(--tap); padding: 3px; border: 1px solid var(--field); border-radius: 10px; background: var(--bg)"></sc-if><input aria-label="Show for any other state" value="{{otherV}}" onChange="{{setOther}}" spellcheck="false" style="flex: 1 1 0; min-width: 0; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"></div></sc-if></sc-if>
+</sc-if>
+<p aria-live="polite" style="margin: calc(12px * var(--sp)) 0; overflow-wrap: anywhere">{{showNow}}</p>
+<sc-if value="{{showStop}}"><p style="margin: 0 0 calc(8px * var(--sp)); font-weight: 600">{{showStop}}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><button onClick="{{useShow}}" disabled="{{showBlocked}}" style="opacity: {{showFade}}; min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">Use this</button><button onClick="{{closeShow}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Cancel</button><sc-if value="{{showHasCode}}"><button onClick="{{showCode}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Edit the template</button></sc-if></div>
+</sc-if>
+</section>
+</sc-if>
+<sc-if value="{{volOpen}}">
+<section aria-label="Volume slider" style="margin-bottom: calc(16px * var(--sp)); padding: calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 12px">
+<div style="display: flex; align-items: flex-start; gap: calc(10px * var(--sp)); margin-bottom: calc(8px * var(--sp))"><h3 style="flex: 1 1 0; min-width: 0; margin: 0; font-size: calc(16px * var(--fs)); font-weight: 700; overflow-wrap: anywhere">{{volTitle}}</h3><button onClick="{{volOther}}" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Change speaker</button></div>
+<sc-if value="{{volBusy}}"><p style="margin: 0; color: var(--soft)">Asking Home Assistant…</p></sc-if>
+<sc-if value="{{volReady}}">
+<sc-if value="{{volCannot}}"><p style="margin: 0 0 calc(10px * var(--sp)); padding: calc(8px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--note)">{{volCannot}}</p></sc-if>
+<label style="display: flex; align-items: center; gap: calc(10px * var(--sp)); margin-bottom: calc(6px * var(--sp))"><span style="flex: 0 0 140px">Loudest it can go</span><input inputmode="numeric" aria-label="Loudest it can go" value="{{volMax}}" onChange="{{setVolMax}}" autocomplete="off" style="width: 84px; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><span>%</span></label>
+<label style="display: flex; align-items: center; gap: calc(10px * var(--sp)); margin-bottom: calc(6px * var(--sp))"><span style="flex: 0 0 140px">Quietest</span><input inputmode="numeric" aria-label="Quietest" value="{{volMin}}" onChange="{{setVolMin}}" autocomplete="off" style="width: 84px; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><span>%</span></label>
+<strong style="display: block; margin: calc(12px * var(--sp)) 0 calc(6px * var(--sp))">When should it change?</strong>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{volWhens}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600">{{a.name}}</button></sc-for></div>
+<p style="margin: calc(6px * var(--sp)) 0 0; color: var(--soft)">{{volHint}}</p>
+<p aria-live="polite" style="margin: calc(12px * var(--sp)) 0 calc(6px * var(--sp))">{{volNow}}</p>
+<p style="margin: 0 0 calc(12px * var(--sp)); color: var(--soft)">The limit is only for this slider. Other controls can still go louder. {{volOthers}}</p>
+<sc-if value="{{volStop}}"><p style="margin: 0 0 calc(8px * var(--sp)); font-weight: 600">{{volStop}}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><button onClick="{{useVol}}" disabled="{{volBlocked}}" style="opacity: {{volFade}}; min-height: var(--tap); padding: 0 calc(16px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">Use this</button><button onClick="{{closeVol}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Cancel</button></div>
+</sc-if>
+</section>
+</sc-if>
+<sc-if value="{{hasUses}}">
+<div style="margin-bottom: calc(16px * var(--sp))">
+<h3 style="margin: 0 0 calc(6px * var(--sp)); font-size: calc(14px * var(--fs)); font-weight: 600; color: var(--soft)">Uses</h3>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: calc(6px * var(--sp))">
+<sc-for list="{{uses}}" as="u"><div style="display: flex; align-items: center; gap: calc(10px * var(--sp)); padding: calc(5px * var(--sp)) calc(6px * var(--sp)) calc(5px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: {{u.bg}}"><div style="flex: 1 1 0; min-width: 0; line-height: 1.3; overflow-wrap: anywhere"><sc-if value="{{u.name}}"><strong style="font-weight: 600">{{u.name}}</strong> </sc-if>{{u.id}}<sc-if value="{{u.missing}}"><div style="font-weight: 600">Not in Home Assistant</div></sc-if></div><span style="flex: none; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft)">{{u.state}}</span><button onClick="{{u.replace}}" aria-label="Replace {{u.id}}" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Replace</button></div></sc-for>
+</div>
+</div>
+</sc-if>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: calc(20px * var(--sp)) calc(24px * var(--sp)); align-items: start">
+<div style="min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(6px * var(--sp)) calc(12px * var(--sp)); margin-bottom: calc(8px * var(--sp))"><h3 style="flex: 1 1 0; margin: 0; font-size: calc(16px * var(--fs)); font-weight: 700">Settings</h3><button onClick="{{startSet}}" aria-expanded="{{addingSet}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{addSetName}}</button></div>
+<sc-if value="{{addingSet}}"><div style="margin-bottom: calc(10px * var(--sp)); padding: calc(10px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--panel)"><p style="margin: 0 0 calc(8px * var(--sp))">What should Home Assistant control? You choose the entity next.</p><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{addSets}}" as="a"><button onClick="{{a.add}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{a.name}}</button></sc-for></div></div></sc-if>
+<sc-if value="{{noSets}}"><p style="margin: 0; color: var(--soft)">Nothing yet, so it keeps the look saved on the plate.</p></sc-if>
+<sc-for list="{{sets}}" as="p">
+<div style="padding: calc(8px * var(--sp)) 0; border-top: 1px solid var(--line)">
+<div style="display: flex; align-items: center; gap: calc(10px * var(--sp))"><div style="flex: 1 1 0; min-width: 0"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 2px calc(8px * var(--sp))"><strong>{{p.name}}</strong><sc-if value="{{p.hasNow}}"><span style="display: inline-flex; align-items: center; gap: calc(6px * var(--sp)); padding: 0 calc(8px * var(--sp)); border-radius: 6px; background: var(--panel); overflow-wrap: anywhere"><sc-if value="{{p.swatch}}"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{p.swatch}}; box-shadow: 0 0 0 1px var(--field)"></span></sc-if>{{p.now}}</span></sc-if></div><div style="color: var(--soft); overflow-wrap: anywhere">{{p.say}}</div></div><button onClick="{{p.toggle}}" aria-expanded="{{p.open}}" aria-label="{{p.editLabel}}" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{p.editName}}</button></div>
+<sc-if value="{{p.err}}"><div style="margin-top: calc(6px * var(--sp)); padding: calc(6px * var(--sp)) calc(10px * var(--sp)); border-radius: 8px; background: var(--warn); overflow-wrap: anywhere">{{p.err}}<div style="margin-top: calc(6px * var(--sp))"><button onClick="{{p.suggest}}" aria-label="{{p.suggestLabel}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Suggest a fix</button></div></div></sc-if>
+<sc-if value="{{p.open}}"><div style="margin-top: calc(8px * var(--sp))"><sc-if value="{{p.ownTpl}}"><p style="margin: 0 0 calc(6px * var(--sp)); color: var(--soft)">This template is too custom for the visual editor, so it’s shown as code.</p></sc-if><textarea aria-label="{{p.label}}" value="{{p.v}}" onChange="{{p.set}}" spellcheck="false" rows="{{p.rows}}" style="display: block; width: 100%; box-sizing: border-box; padding: calc(8px * var(--sp)) calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; background: var(--bg); font: calc(13px * var(--fs))/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; resize: vertical"></textarea><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp)); margin-top: calc(6px * var(--sp))"><button onClick="{{p.choose}}" aria-label="{{p.chooseLabel}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Visual editor</button><button onClick="{{p.fromEnt}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Start again from an entity</button><button onClick="{{p.remove}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 0; background: transparent; color: var(--bad); font-weight: 600">Remove</button></div></div></sc-if>
+</div>
+</sc-for>
+</div>
+<div style="min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(6px * var(--sp)) calc(12px * var(--sp)); margin-bottom: calc(8px * var(--sp))"><h3 style="flex: 1 1 0; margin: 0; font-size: calc(16px * var(--fs)); font-weight: 700">Actions</h3><button onClick="{{startAct}}" aria-expanded="{{addingAct}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{addActName}}</button></div>
+<sc-if value="{{addingAct}}"><div style="margin-bottom: calc(10px * var(--sp)); padding: calc(10px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--panel)"><strong style="display: block; margin-bottom: calc(6px * var(--sp))">When?</strong><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{addWhens}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600">{{a.name}}</button></sc-for></div><strong style="display: block; margin: calc(12px * var(--sp)) 0 calc(6px * var(--sp))">What should it do?</strong><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{addWhats}}" as="a"><button onClick="{{a.add}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{a.name}}</button></sc-for></div></div></sc-if>
+<sc-if value="{{noActs}}"><p style="margin: 0 0 calc(8px * var(--sp)); color: var(--soft)">Home Assistant does nothing when this is used.</p></sc-if>
+<sc-for list="{{acts}}" as="e">
+<div style="padding: calc(8px * var(--sp)) 0; border-top: 1px solid var(--line)">
+<div style="display: flex; align-items: center; gap: calc(10px * var(--sp))"><div style="flex: 1 1 0; min-width: 0"><strong>{{e.when}}</strong><div style="color: var(--soft); overflow-wrap: anywhere">{{e.say}}</div></div><button onClick="{{e.toggle}}" aria-expanded="{{e.open}}" aria-label="{{e.editLabel}}" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">{{e.editName}}</button></div>
+<sc-if value="{{e.err}}"><div style="margin-top: calc(6px * var(--sp)); padding: calc(6px * var(--sp)) calc(10px * var(--sp)); border-radius: 8px; background: var(--warn); overflow-wrap: anywhere">{{e.err}}</div></sc-if>
+<sc-if value="{{e.open}}"><div style="margin-top: calc(8px * var(--sp)); padding: calc(10px * var(--sp)) calc(12px * var(--sp)); border-radius: 10px; background: var(--panel)">
+<div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp)); margin-bottom: calc(10px * var(--sp))"><sc-for list="{{e.whens}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" style="min-height: var(--tap); padding: 0 calc(10px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600">{{a.name}}</button></sc-for></div>
+<div style="display: flex; align-items: center; gap: calc(10px * var(--sp)); margin-bottom: calc(6px * var(--sp))"><span style="flex: 0 0 76px; color: var(--soft)">Does</span><span style="flex: 1 1 0; min-width: 0; overflow-wrap: anywhere">{{e.service}}</span><button onClick="{{e.chooseService}}" aria-label="Change what it does" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Change</button></div>
+<sc-if value="{{e.needsEnt}}"><div style="display: flex; align-items: center; gap: calc(10px * var(--sp)); margin-bottom: calc(6px * var(--sp))"><span style="flex: 0 0 76px; color: var(--soft)">To</span><span style="flex: 1 1 0; min-width: 0; overflow-wrap: anywhere">{{e.ent}}</span><button onClick="{{e.choose}}" aria-label="Change what it acts on" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Change</button></div></sc-if>
+<sc-for list="{{e.fields}}" as="f"><div style="display: flex; align-items: center; gap: calc(10px * var(--sp)); margin-bottom: calc(6px * var(--sp))"><span style="flex: 0 0 76px; color: var(--soft); overflow-wrap: anywhere">{{f.name}}</span><input aria-label="{{f.name}}" value="{{f.v}}" onChange="{{f.set}}" spellcheck="false" style="flex: 1 1 0; min-width: 0; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><button onClick="{{f.drop}}" aria-label="Remove {{f.name}}" style="flex: none; width: var(--tap); height: var(--tap); border: 0; background: transparent; color: var(--bad); font-size: calc(20px * var(--fs))">×</button></div></sc-for>
+<div style="display: flex; align-items: center; gap: calc(10px * var(--sp))"><span style="flex: 0 0 76px; color: var(--soft)">Detail</span><input aria-label="New detail" value="{{e.extraName}}" onChange="{{e.setExtra}}" placeholder="e.g. brightness" autocapitalize="none" spellcheck="false" style="flex: 1 1 0; min-width: 0; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><button onClick="{{e.addExtra}}" style="flex: none; min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Add</button></div>
+<button onClick="{{e.remove}}" style="min-height: var(--tap); margin-top: calc(6px * var(--sp)); padding: 0; border: 0; background: transparent; color: var(--bad); font-weight: 600">Remove this action</button>
+</div></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{canNav}}">
+<div style="padding: calc(10px * var(--sp)) 0; border-top: 1px solid var(--line)"><strong style="display: block; margin-bottom: calc(6px * var(--sp))">Go to a page on the plate</strong><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{navs}}" as="t"><button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 0; border-radius: 10px; background: {{t.bg}}; color: {{t.fg}}; font-weight: 600">{{t.name}}</button></sc-for></div></div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{symbolsOpen}}">
+<div>
+<div style="display: flex; gap: calc(8px * var(--sp)); max-width: 560px; margin-bottom: calc(8px * var(--sp))"><input aria-label="Search symbols" value="{{iq}}" onChange="{{setIq}}" placeholder="Search symbols, e.g. lamp" style="width: 100%; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(12px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><button onClick="{{closeSymbols}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Cancel</button></div>
+<p style="margin: 0 0 calc(10px * var(--sp)); color: var(--soft)">{{symbolHelp}}</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: calc(6px * var(--sp))">
+<sc-for list="{{symbols}}" as="g"><button onClick="{{g.pick}}" style="display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 76px; padding: calc(8px * var(--sp)) 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: calc(13px * var(--fs)); line-height: 1.15; overflow-wrap: anywhere"><svg aria-hidden="true" viewBox="0 0 24 24" style="flex: none; width: 28px; height: 28px"><path d="{{g.d}}" fill="currentColor"></path></svg>{{g.name}}</button></sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{tabLook}}">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: calc(10px * var(--sp)) calc(32px * var(--sp))">
+<sc-for list="{{fields}}" as="n">
+<div style="display: flex; align-items: center; gap: calc(10px * var(--sp))"><span style="flex: 0 0 96px; color: var(--soft)">{{n.name}}</span><sc-if value="{{n.isCol}}"><input type="color" aria-label="{{n.pickName}}" value="{{n.hex}}" onChange="{{n.set}}" style="flex: none; width: var(--tap); height: var(--tap); padding: 3px; border: 1px solid var(--field); border-radius: 10px; background: var(--bg)"></sc-if><input aria-label="{{n.name}}" value="{{n.v}}" placeholder="{{n.ph}}" onChange="{{n.set}}" style="flex: 1 1 0; min-width: 0; min-height: var(--tap); box-sizing: border-box; padding: 0 calc(10px * var(--sp)); border: 1px solid var(--field); border-radius: 10px; font-size: calc(16px * var(--fs)); background: var(--bg)"><sc-if value="{{n.isText}}"><button onClick="{{n.symbols}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Symbols</button></sc-if></div>
+</sc-for><sc-if value="{{hasAlign}}"><div role="group" aria-label="Align" style="display: flex; align-items: center; gap: calc(10px * var(--sp))"><span style="flex: 0 0 96px; color: var(--soft)">Align text</span><div style="display: flex; flex-wrap: wrap; gap: calc(6px * var(--sp))"><sc-for list="{{aligns}}" as="a"><button onClick="{{a.pick}}" aria-pressed="{{a.on}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 2px solid {{a.ring}}; border-radius: 10px; background: {{a.bg}}; font-weight: 600">{{a.name}}</button></sc-for></div></div></sc-if>
+</div>
+<p style="margin: calc(12px * var(--sp)) 0 0; color: var(--soft)">{{lookNote}}</p>
+</sc-if>
+
+<sc-if value="{{tabCode}}">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: calc(16px * var(--sp)) calc(24px * var(--sp))">
+<div style="min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px calc(12px * var(--sp)); margin-bottom: calc(6px * var(--sp))"><label for="f-code" style="font-weight: 600">On the plate, line {{lineNo}}</label><button onClick="{{openFile}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Open in full file</button></div>
+<textarea id="f-code" value="{{code}}" onChange="{{setCode}}" spellcheck="false" style="width: 100%; height: 170px; box-sizing: border-box; padding: calc(12px * var(--sp)); border: 2px solid {{codeRing}}; border-radius: 10px; background: var(--bg); font: calc(14px * var(--fs))/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; resize: vertical; overflow-wrap: anywhere"></textarea>
+<p style="margin: calc(6px * var(--sp)) 0 0; color: {{codeFg}}">{{codeMsg}}</p>
+</div>
+<div style="min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px calc(12px * var(--sp)); margin-bottom: calc(6px * var(--sp)); min-height: var(--tap)"><strong style="font-weight: 600">In Home Assistant</strong></div>
+<pre style="margin: 0; min-height: 170px; box-sizing: border-box; padding: calc(12px * var(--sp)); border-radius: 10px; background: var(--panel); font: calc(13px * var(--fs))/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere">{{yaml}}</pre>
+</div>
+</div>
+</sc-if>
+</sc-if>
+</section>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{viewFiles}}">
+<main class="main" style="flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--sp)) calc(16px * var(--sp)); padding: calc(10px * var(--sp)) calc(16px * var(--sp)); background: #1c4a55; color: #fff">
+<div style="display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: #12353d">
+<button onClick="{{fileJson}}" aria-pressed="{{isJson}}" style="min-height: var(--tap2); padding: 0 calc(14px * var(--sp)); border: 0; border-radius: 8px; font-weight: 600; background: {{jsonBg}}; color: {{jsonFg}}">pages.jsonl</button>
+<button onClick="{{fileYaml}}" aria-pressed="{{isYaml}}" style="min-height: var(--tap2); padding: 0 calc(14px * var(--sp)); border: 0; border-radius: 8px; font-weight: 600; background: {{yamlBg}}; color: {{yamlFg}}">Home Assistant YAML</button>
+</div>
+<span aria-live="polite" style="flex: 1 1 260px">{{fileMsg}}</span>
+</div>
+<div class="files" data-file style="flex: 1 1 auto; overflow: auto; background: var(--bg)">
+<div style="display: flex; min-width: max-content; font: 13px/20px ui-monospace, 'Cascadia Mono', Consolas, monospace">
+<div aria-hidden="true" style="position: sticky; left: 0; z-index: 1; flex: none; padding: calc(10px * var(--sp)) 0; background: var(--panel); text-align: right; user-select: none">
+<sc-for list="{{gutter}}" as="g"><div style="height: 20px; padding: 0 calc(10px * var(--sp)) 0 calc(14px * var(--sp)); background: {{g.bg}}; color: {{g.fg}}">{{g.n}}</div></sc-for>
+</div>
+<textarea aria-label="Whole file" value="{{fileText}}" onChange="{{setFile}}"  wrap="off" spellcheck="false" style="flex: 1 1 auto; box-sizing: border-box; width: {{fileW}}; min-width: 100%; height: {{fileH}}; padding: calc(10px * var(--sp)) calc(12px * var(--sp)); border: 0; outline: 0; resize: none; overflow: hidden; white-space: pre; background: transparent; font: inherit"></textarea>
+</div>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{viewChecks}}">
+<main class="main" style="flex: 1 1 auto; overflow-y: auto; padding: calc(20px * var(--sp)) calc(16px * var(--sp)) calc(32px * var(--sp))">
+<div style="max-width: 860px; margin: 0 auto">
+<h2 style="margin: 0 0 4px; font-size: calc(22px * var(--fs)); font-weight: 700">{{checkTitle}}</h2>
+<p style="margin: 0 0 calc(14px * var(--sp)); color: var(--soft)">The plate file and the Home Assistant file are checked against each other.</p>
+<sc-for list="{{issues}}" as="s">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--sp)) calc(16px * var(--sp)); padding: calc(12px * var(--sp)) 0; border-top: 1px solid var(--line)">
+<div style="flex: 1 1 320px; min-width: 0"><strong>{{s.name}}</strong> <span style="color: var(--soft)">{{s.k}}, {{s.page}}</span><div>{{s.what}}</div></div>
+<div style="display: flex; gap: calc(6px * var(--sp))">
+<sc-if value="{{s.canFix}}"><button onClick="{{s.fix}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">{{s.fixName}}</button></sc-if>
+<sc-if value="{{s.canSuggest}}"><button onClick="{{s.suggest}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">Suggest a fix</button></sc-if>
+<sc-if value="{{s.canSwap}}"><button onClick="{{s.swap}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600">Replace</button></sc-if>
+<button onClick="{{s.show}}" style="min-height: var(--tap); padding: 0 calc(14px * var(--sp)); border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); font-weight: 600">Show</button>
+<button onClick="{{s.ignore}}" style="min-height: var(--tap); padding: 0 calc(12px * var(--sp)); border: 0; background: transparent; font-weight: 600; color: var(--soft)">Ignore</button>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{hasIgnored}}"><button onClick="{{unignore}}" style="min-height: var(--tap); margin-top: calc(14px * var(--sp)); padding: 0 calc(12px * var(--sp)); border: 0; background: transparent; font-weight: 600; color: var(--accent)">{{ignoredName}}</button></sc-if>
+</div>
+</main>
+</sc-if>
+<sc-if value="{{footer}}"><footer style="flex: none; padding: calc(6px * var(--sp)) calc(16px * var(--sp)); border-top: 1px solid var(--line); font-size: calc(13px * var(--fs)); color: var(--soft)">{{footer}}</footer></sc-if>
+</div>
+</template>
+<script src="mini.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

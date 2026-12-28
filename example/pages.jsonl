@@ -1,0 +1,33 @@
+{"page":0,"comment":"Page 0 - Shown on every page"}
+{"page":0,"id":1,"obj":"obj","x":0,"y":0,"w":800,"h":48,"enabled":false,"radius":0,"border_width":0,"bg_color":"#16323A"}
+{"page":0,"id":2,"obj":"label","x":20,"y":8,"w":120,"h":36,"text":"00:00","template":"%H:%M","text_font":28,"text_color":"#FFFFFF"}
+{"page":0,"id":3,"obj":"label","x":200,"y":8,"w":400,"h":36,"text":"Kitchen","text_font":28,"align":1,"text_color":"#FFFFFF"}
+{"page":0,"id":4,"obj":"label","x":660,"y":8,"w":120,"h":36,"text":"00.0","text_font":28,"align":2,"text_color":"#FFFFFF"}
+{"page":0,"id":5,"obj":"btn","action":"p1","x":0,"y":416,"w":266,"h":64,"radius":0,"text":"\uE2DC","text_font":36}
+{"page":0,"id":6,"obj":"btn","action":"p2","x":267,"y":416,"w":266,"h":64,"radius":0,"text":"\uE50F","text_font":36}
+{"page":0,"id":7,"obj":"btn","action":"p3","x":534,"y":416,"w":266,"h":64,"radius":0,"text":"\uE75A","text_font":36}
+
+{"page":1,"comment":"Page 1 - Lights"}
+{"page":1,"id":1,"obj":"btn","x":24,"y":72,"w":180,"h":150,"toggle":true,"radius":14,"text":"\uE335\nCeiling","text_font":32}
+{"page":1,"id":2,"obj":"btn","x":220,"y":72,"w":180,"h":150,"toggle":true,"radius":14,"text":"\uE335\nCounter","text_font":32}
+{"page":1,"id":3,"obj":"btn","x":24,"y":240,"w":180,"h":150,"toggle":true,"radius":14,"text":"\uE335\nTable","text_font":32}
+{"page":1,"id":4,"obj":"btn","x":220,"y":240,"w":180,"h":150,"radius":14,"text":"\uE425\nAll off","text_font":32}
+{"page":1,"id":10,"obj":"obj","x":424,"y":72,"w":352,"h":318,"click":0,"radius":14,"bg_color":"#1C262B"}
+{"page":1,"id":11,"obj":"label","x":20,"y":16,"w":312,"h":30,"parentid":10,"text":"Brightness","text_font":24,"text_color":"#A9BCC1"}
+{"page":1,"id":12,"obj":"label","x":20,"y":66,"w":120,"h":30,"parentid":10,"text":"Ceiling","text_font":24}
+{"page":1,"id":13,"obj":"slider","x":24,"y":108,"w":300,"h":20,"parentid":10,"min":0,"max":255}
+{"page":1,"id":14,"obj":"label","x":20,"y":150,"w":120,"h":30,"parentid":10,"text":"Counter","text_font":24}
+{"page":1,"id":15,"obj":"slider","x":24,"y":192,"w":300,"h":20,"parentid":10,"min":0,"max":255}
+{"page":1,"id":16,"obj":"label","x":20,"y":234,"w":120,"h":30,"parentid":10,"text":"Table","text_font":24}
+{"page":1,"id":17,"obj":"slider","x":24,"y":276,"w":300,"h":20,"parentid":10,"min":0,"max":255}
+
+{"page":2,"comment":"Page 2 - Heating"}
+{"page":2,"id":1,"obj":"arc","x":40,"y":80,"w":300,"h":300,"min":5,"max":30,"text_font":48}
+{"page":2,"id":2,"obj":"btn","x":420,"y":120,"w":150,"h":100,"radius":14,"text":"\uE374","text_font":48}
+{"page":2,"id":3,"obj":"btn","x":600,"y":120,"w":150,"h":100,"radius":14,"text":"\uE415","text_font":48}
+{"page":2,"id":4,"obj":"label","x":420,"y":260,"w":330,"h":40,"text":"Room","text_font":32,"align":1}
+
+{"page":3,"comment":"Page 3 - Music"}
+{"page":3,"id":1,"obj":"btn","x":60,"y":120,"w":200,"h":180,"radius":14,"text":"\uE4AE","text_font":72}
+{"page":3,"id":2,"obj":"btn","x":300,"y":120,"w":200,"h":180,"radius":14,"text":"\uE40A","text_font":72}
+{"page":3,"id":3,"obj":"btn","x":540,"y":120,"w":200,"h":180,"radius":14,"text":"\uE4AD","text_font":72}
