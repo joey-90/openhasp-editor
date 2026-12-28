@@ -99,4 +99,4 @@ If the app saves you some time, you can [buy me a coffee](https://buymeacoffee.c
 
 The code and documentation were written with Claude, Anthropic's AI assistant.
 
-AGPL-3.0. Symbols: Material Design Icons by Pictogrammers (Apache 2.0). Plate font: Roboto Condensed (SIL Open Font License).
+GPL-3.0. Symbols: Material Design Icons by Pictogrammers (Apache 2.0). Plate font: Roboto Condensed (SIL Open Font License).
